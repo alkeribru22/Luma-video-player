@@ -1,13 +1,72 @@
-# Luma
+# Luma Video Player
 
-Android 8+ local video player. Choose Add videos, select one or more documents, then tap a row to play. Tap the video to toggle controls. Double tap left or right to jump ten seconds. Use the speed button to change playback rate. PiP appears on compatible devices. Removing a row leaves the original file intact.
+Luma is a lightweight Android app for watching local videos offline. Pick a few files, play one, and return later to continue where you left off. Luma works without an account and has no ads or analytics.
 
-Uses Android VideoView and device codecs. Android 8.0 skips thumbnail extraction. No network or broad storage permission. Large libraries may consume substantial memory. No external subtitle loading or automatic folder scanning.
+**Android 8.0+ · Java · Version 1.0 · Early build**
 
-## Build
+## Getting started
 
-Use JDK 17, Gradle 8.9 and Android SDK 34. From this directory run gradle :app:assembleDebug or import into Android Studio with local Gradle 8.9. No wrapper or signing key included. A locally signed build may require uninstalling the supplied test APK first, which clears the library.
+1. Install a [debug build](#build-and-install) and open Luma.
+2. Tap **Add videos** and select one or more files in the Android file picker.
+3. Tap a video to play it. On Android 8.1 and later, Luma shows a thumbnail when it can extract a frame.
+4. Tap **Library** to return. A partially watched video shows **Resume** and your saved position.
+5. Tap **×** and confirm to remove an entry and its saved position. The original video stays on your device.
 
-## Device checks
+You can also choose Luma from **Open with** in a file manager that shares video content with other apps.
 
-Try a local H.264/AAC MP4, pause, seek, rotate, switch apps, check resume after returning to Library, test PiP, and remove the entry. Check that unsupported files show an error.
+## Playback controls
+
+| Action | Control |
+| --- | --- |
+| Show or hide controls | Tap the video once |
+| Pause or continue | Tap the center button |
+| Skip back or ahead 10 seconds | Double-tap the left or right half, or use the skip buttons |
+| Jump to a specific moment | Drag the timeline |
+| Adjust speed | Tap **1×** and select 0.5×, 0.75×, 1×, 1.25×, 1.5×, or 2× |
+| Watch while using another app | Tap **PiP** on devices with picture-in-picture support |
+
+The player uses a dark interface and hides controls automatically during playback.
+
+## Privacy and file access
+
+Luma uses Android’s system picker to request access to the files you choose. It stores file references, display names, and playback positions in local app preferences. It requests no internet or broad storage permissions. For offline playback, choose files already stored on your device.
+
+## Compatibility and troubleshooting
+
+- **A video will not open.** If you moved the file or Android revoked access, add it again. If playback still fails, try an MP4 with H.264 video and AAC audio. The device’s Android media codecs determine which formats work.
+- **PiP is missing or unavailable.** Check device support and the app’s picture-in-picture permission in Android settings.
+- **The library feels slow.** Large collections can use substantial memory. Try adding fewer videos at a time.
+
+This version does not scan folders automatically or load external subtitle files. Playback and gestures still need testing on a physical device.
+
+## Build and install
+
+Install JDK 17, Gradle 8.9, and Android SDK Platform 34. Set ANDROID_HOME to your SDK directory. The project uses Android Gradle Plugin 8.7.3 and requires a local Gradle installation because it does not include a Gradle wrapper.
+
+~~~sh
+git clone https://github.com/alkeribru22/Luma-video-player.git
+cd Luma-video-player
+gradle :app:assembleDebug
+~~~
+
+The APK is generated at `app/build/outputs/apk/debug/app-debug.apk`. To install it on a connected Android device with USB debugging enabled and Android SDK Platform-Tools installed, run the following command.
+
+~~~sh
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+~~~
+
+If an earlier build was signed with a different key, Android may require uninstalling it first. Uninstalling clears the library and playback history.
+
+## Inside the project
+
+| File | Purpose |
+| --- | --- |
+| [Main.java](app/src/main/java/dev/luma/player/Main.java) | Library, thumbnails, playback, gestures, and saved positions |
+| [AndroidManifest.xml](app/src/main/AndroidManifest.xml) | App entry point, video file handling, and picture-in-picture support |
+| [app/build.gradle](app/build.gradle) | SDK versions, application ID, and build configuration |
+
+Luma uses Android’s VideoView and MediaPlayer APIs. The project was inspired by [Next Player](https://f-droid.org/packages/dev.anilbeesetti.nextplayer/).
+
+## Reporting issues
+
+[Open an issue](https://github.com/alkeribru22/Luma-video-player/issues) with your device model, Android version, steps to reproduce the problem, and what happened. For playback errors, include the video format and codecs if known. You can leave out personal filenames and videos.
