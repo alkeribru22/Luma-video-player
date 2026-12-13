@@ -2,25 +2,25 @@
 
 Luma is a lightweight Android app for watching local videos and listening to music offline. Pick a few files, play one, and return later to continue where you left off. Luma works without an account and has no ads or analytics.
 
-**Android 8.0+ · Java · Version 1.5 · Early build**
+**Android 8.0+ · Java · Version 1.6 · Early build**
 
-[![Download Luma APK](https://img.shields.io/badge/Download_APK-Android_8.0%2B-BAFA91?style=for-the-badge&logo=android)](https://raw.githubusercontent.com/alkeribru22/Luma-video-player/downloads/Luma-1.5-preview.apk)
+[![Download Luma APK](https://img.shields.io/badge/Download_APK-Android_8.0%2B-BAFA91?style=for-the-badge&logo=android)](https://raw.githubusercontent.com/alkeribru22/Luma-video-player/downloads/Luma-1.6-preview.apk)
 
-**[Download Luma 1.5 Preview (.apk)](https://raw.githubusercontent.com/alkeribru22/Luma-video-player/downloads/Luma-1.5-preview.apk)** · Debug-signed build · Untested on physical devices
+**[Download Luma 1.6 Preview (.apk)](https://raw.githubusercontent.com/alkeribru22/Luma-video-player/downloads/Luma-1.6-preview.apk)** · Debug-signed build · Untested on physical devices
 
 <details>
 <summary>Verify the APK with SHA-256</summary>
 
-`f3ddf4ed50e978fab043f45e6ca6c8c9de2278caefe72910d578abcd298f9b06`
+`4d153814627faaf9b610c1b86b39c86470884b4466b6fdbeb9f7c04ea592019f`
 
 </details>
 
 ## Getting started
 
 1. Download the APK above on your Android device, open it from Downloads, and tap **Install**. Then open Luma.
-2. In **Folders**, tap **Allow access** to browse videos grouped by folder. Open a folder to see durations and saved positions. Tap the folder heading or Back to return. Tap **Folders** to refresh.
-3. Tap a video in a folder or use **Open video** to play a single file with the system picker.
-4. Tap **Library** to return. Partially watched videos show a resume time when playback history is enabled.
+2. In **Folders**, tap **Allow access** to browse videos grouped by folder. Open a folder to see durations and saved positions. Tap the back arrow or use Android Back to return. Tap the refresh icon to rescan, or the sort icon to change the order.
+3. Tap a video to play it. If you prefer to skip library access, tap **Choose files manually**.
+4. Tap the back arrow to return. Partially watched videos show a resume time when playback history is enabled.
 
 **Fill screen** uses the full display, including the cutout area where Android allows it. The image keeps its proportions and the edges may be cropped. Existing size preferences are preserved. To change them, open **More → Settings → Player → Default video size**. Choose **Best fit** to see the full frame. Borders in the video file itself may require extra pinch zoom.
 
@@ -28,7 +28,7 @@ Video rows and folders show previews when Android can decode them. Manage these 
 
 ## More → Settings
 
-Use the floating bottom bar to switch between **Folders** and **More**. Tap **Settings** in More.
+Use the floating bottom bar to switch between **Folders**, **Music** and **More**. Tap **Settings** in More.
 
 | Section | Options |
 | --- | --- |
@@ -44,7 +44,9 @@ Use the floating bottom bar to switch between **Folders** and **More**. Tap **Se
 
 ### Music and background play
 
-Choose **More → Play music** and select one or more audio files. Use **Queue**, **Prev** and **Next** to navigate. Music background playback defaults to on. Video background playback is opt-in under Player. Press Home to continue listening. Returning to the library ends playback. Background playback uses a media foreground service and a wake lock. Android may restrict notification visibility.
+Tap the center **Music** tab and choose **Allow music access**. Android 13 and later ask for audio access separately from video access. Older versions use shared storage read access. Only folders with indexed audio appear.
+
+Open a folder and tap a song to start there with the folder as your queue. The list shows artist and duration, and the player displays embedded artwork when available. To select individual tracks instead, use **More → Choose audio files**. Use **Queue** and the previous and next buttons to navigate. Music background playback defaults to on. Video background playback is opt-in under Player. Press Home to continue listening. Returning to the library ends playback. Background playback uses a media foreground service and a wake lock. Android may restrict notification visibility.
 
 ### Library and settings backups
 

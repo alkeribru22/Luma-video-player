@@ -28,7 +28,7 @@ import java.util.*;
 
 public class Main extends Activity {
     int GREEN=0xffbafa91;
-    int DARK=0xff101412, CARD=0xff202622, GREY=0xffbdc7bf;
+    int DARK=0xff0d121b, CARD=0xff192231, GREY=0xffbdc7bf;
     SharedPreferences prefs;
     FrameLayout root;
     Screen video;
@@ -99,6 +99,81 @@ public class Main extends Activity {
     String permission(){return Build.VERSION.SDK_INT>=33?"android.permission.READ_MEDIA_VIDEO":"android.permission.READ_EXTERNAL_STORAGE";}
     boolean fullAccess(){return checkSelfPermission(permission())==0;}
     boolean readable(){return fullAccess() || (Build.VERSION.SDK_INT>=34 && checkSelfPermission(PARTIAL)==0);}
+    boolean audioTab;
+    String audioPermission(){
+        return Build.VERSION.SDK_INT>=33?"android.permission.READ_MEDIA_AUDIO":"android.permission.READ_EXTERNAL_STORAGE";
+    }
+    void requestAudio(){
+        String permission=audioPermission();
+        if(prefs.getBoolean("audioDenied",false) && !shouldShowRequestPermissionRationale(permission)){
+            startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));
+        }else requestPermissions(new String[]{permission},8);
+    }
+    ImageView icon(int resource,int color){
+        ImageView icon=new ImageView(this);
+        icon.setImageResource(resource);icon.setColorFilter(color);
+        return icon;
+    }
+    ImageView action(int resource,String title,View.OnClickListener click){
+        ImageView icon=icon(resource,current==null?ink:Color.WHITE);
+        icon.setContentDescription(title);
+        icon.setPadding(dp(12),dp(12),dp(12),dp(12));
+        icon.setOnClickListener(click);
+        icon.setBackground(shape(current==null?CARD:0x80202b39,25));
+        return icon;
+    }
+    void navigation(){
+        LinearLayout tabs=box(false);
+        GradientDrawable glass=shape(CARD,32);
+        glass.setStroke(dp(1),(ink&0xffffff)|0x20000000);
+        tabs.setBackground(glass);tabs.setPadding(dp(6),dp(5),dp(6),dp(5));tabs.setElevation(dp(10));
+        FrameLayout.LayoutParams bar=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);
+        bar.setMargins(dp(14),0,dp(14),dp(10));root.addView(tabs,bar);
+        String[] titles={"Folders","Music","More"};
+        int[] symbols={R.drawable.ic_folders,R.drawable.ic_music,R.drawable.ic_more};
+        for(int i=0;i<3;i++){
+            final int index=i;
+            boolean active=i==(!folders?2:audioTab?1:0);
+            LinearLayout tab=box(true);tab.setGravity(Gravity.CENTER);
+            tab.setPadding(0,dp(6),0,dp(6));
+            int tint=active?GREEN:GREY;
+            if(active)tab.setBackground(shape((GREEN&0xffffff)|0x24000000,28));
+            tab.addView(icon(symbols[i],tint),dp(24),dp(24));
+            TextView name=label(titles[i],12,tint);name.setGravity(Gravity.CENTER);
+            name.setTypeface(Typeface.DEFAULT,active?Typeface.BOLD:Typeface.NORMAL);tab.addView(name);
+            tab.setSelected(active);tab.setContentDescription(titles[i]);
+            tab.setOnClickListener(v->{folders=index!=2;audioTab=index==1;selected=null;home();});
+            flex(tabs,tab);
+        }
+    }
+    void libraryHeader(LinearLayout page){
+        LinearLayout head=box(false);
+        if(selected!=null){
+            head.addView(action(R.drawable.ic_back,"Back to folders",v->{selected=null;home();}),dp(46),dp(46));
+            head.addView(new Space(this),dp(10),1);
+        }
+        TextView title=label(selected!=null?new File(selected).getName():!folders?"More":audioTab?"Music":"Folders",26,ink);
+        title.setTypeface(Typeface.DEFAULT_BOLD);title.setSingleLine();title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        flex(head,title);
+        if(folders){
+            head.addView(action(R.drawable.ic_sort,"Sort library",v->new AlertDialog.Builder(this)
+                .setTitle("Sort by name").setSingleChoiceItems(new String[]{"A to Z","Z to A"},enabled("ascending")?0:1,
+                (d,i)->{prefs.edit().putBoolean("ascending",i==0).apply();d.dismiss();home();}).show()),dp(46),dp(46));
+            head.addView(new Space(this),dp(8),1);
+            head.addView(action(R.drawable.ic_refresh,"Rescan folders",v->home()),dp(46),dp(46));
+        }
+        page.addView(head);
+    }
+    void transport(){
+        boolean running=video.isPlaying();
+        if(play.getTag()!=null && play.getTag().equals(running))return;
+        play.setTag(running);
+        android.graphics.drawable.Drawable symbol=getDrawable(running?R.drawable.ic_pause:R.drawable.ic_play).mutate();
+        symbol.setTint(DARK);symbol.setBounds(0,0,dp(30),dp(30));
+        play.setText("");play.setPadding(dp(18),0,dp(18),0);
+        play.setCompoundDrawables(symbol,null,null,null);
+        play.setContentDescription(running?"Pause":"Play");
+    }
     boolean folders=true;
     String selected;
     int generation;
@@ -107,9 +182,15 @@ public class Main extends Activity {
         Uri uri;
         String title;long added;
         int duration;
-        Clip(Cursor c){
-            uri=ContentUris.withAppendedId(android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,c.getLong(0));
+        String artist;
+        Clip(Cursor c,Uri base,boolean audio){
+            uri=ContentUris.withAppendedId(base,c.getLong(0));
             title=c.getString(1);
+            if(audio){
+                if(c.getString(5)!=null && !c.getString(5).isEmpty())title=c.getString(5);
+                artist=c.getString(6);
+                if(artist==null || artist.equals("<unknown>"))artist="Unknown artist";
+            }
             duration=c.getInt(2);added=c.getLong(4);
         }
     }
@@ -122,20 +203,32 @@ public class Main extends Activity {
     }
     public void onRequestPermissionsResult(int code,String[] permissions,int[] result){
         super.onRequestPermissionsResult(code,permissions,result);
+        if(code==8){
+            prefs.edit().putBoolean("audioDenied",checkSelfPermission(audioPermission())!=0).apply();
+            if(video==null && audioTab)home();
+        }
         if(code==7){
             prefs.edit().putBoolean("denied",!readable()).apply();
             if(video==null)home();
         }
     }
     void browse(LinearLayout page){
-        if(!readable()){
-            page.addView(label("\nBrowse videos by folder\n",23,Color.WHITE));
-            page.addView(label("Allow video access to see folders on this device, or use Open video to choose a file.\n",16,GREY));
-            page.addView(button("Allow access",true,v->requestVideos()));
+        final boolean audio=audioTab;
+        final Uri base=audio?android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI:android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI;
+        if(audio?checkSelfPermission(audioPermission())!=0:!readable()){
+            ScrollView prompt=new ScrollView(this);page.addView(prompt);
+            LinearLayout panel=box(true);prompt.addView(panel);
+            panel.setPadding(0,dp(20),0,dp(10));
+            panel.addView(label(audio?"Browse music by folder":"Browse videos by folder",21,ink));
+            panel.addView(label(audio?"Allow music and audio access to see songs on this device.":"Allow video access to see videos on this device.",15,GREY));
+            panel.addView(new Space(this),1,dp(18));
+            panel.addView(button(audio?"Allow music access":"Allow video access",true,v->{if(audio)requestAudio();else requestVideos();}));
+            panel.addView(new Space(this),1,dp(8));
+            panel.addView(button("Choose files manually",false,v->{if(audio)pick(43,"audio/*");else pick(1,"video/*");}));
             return;
         }
-        if(!fullAccess())page.addView(button("Manage selected videos",false,v->requestVideos()));
-        TextView status=label("Scanning videos…",15,GREY);
+        if(!audio && !fullAccess())page.addView(button("Manage selected videos",false,v->requestVideos()));
+        TextView status=label(audio?"Finding music…":"Finding videos…",14,GREY);
         status.setPadding(0,dp(14),0,dp(14));
         page.addView(status);
         ListView list=new ListView(this);
@@ -143,19 +236,21 @@ public class Main extends Activity {
         page.addView(list);
         int token=generation;
         scanner.execute(()->{
-            Map<String,List<Clip>> groups=new TreeMap<>();
+            Map<String,List<Clip>> groups=new TreeMap<>(enabled("ascending")?Comparator.<String>naturalOrder():Comparator.<String>reverseOrder());
             boolean modern=Build.VERSION.SDK_INT>=29;
             Set<String> hidden=prefs.getStringSet("hidden",Collections.emptySet());
-            String[] fields={"_id","_display_name","duration",modern?"relative_path":"_data","date_added"};
-            try(Cursor c=getContentResolver().query(android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,fields,null,null,enabled("ascending")?"_display_name ASC":"_display_name DESC")){
+            String location=modern?"relative_path":"_data";
+            String[] fields=audio?new String[]{"_id","_display_name","duration",location,"date_added","title","artist"}
+                :new String[]{"_id","_display_name","duration",location,"date_added"};
+            try(Cursor c=getContentResolver().query(base,fields,null,null,(audio?"title":"_display_name")+(enabled("ascending")?" ASC":" DESC"))){
                 if(c==null)throw new IllegalStateException();
                 while(c.moveToNext()){
                     String path=folder(c.getString(3));
-                    if(hidden.contains(path))continue;
-                    groups.computeIfAbsent(path,k->new ArrayList<>()).add(new Clip(c));
+                    if(!audio && hidden.contains(path))continue;
+                    groups.computeIfAbsent(path,k->new ArrayList<>()).add(new Clip(c,base,audio));
                 }
             }catch(RuntimeException ex){
-                status.post(()->status.setText("Cannot read videos. Check access in Android settings."));
+                status.post(()->status.setText("Cannot read media. Check access in Android settings."));
                 return;
             }
             runOnUiThread(()->{
@@ -163,8 +258,8 @@ public class Main extends Activity {
                 if(!groups.containsKey(selected==null?"":selected))selected=null;
                 List<String> paths=new ArrayList<>(groups.keySet());
                 List<Clip> files=selected==null?null:groups.get(selected);
-                status.setText(paths.isEmpty()?"No accessible videos found":files==null?paths.size()+" folders":"‹  Folders   /   "+selected);
-                if(files!=null)status.setOnClickListener(v->{selected=null;home();});
+                status.setText(paths.isEmpty()?(audio?"No indexed audio files found":"No accessible videos found"):
+                    files==null?paths.size()+(paths.size()==1?" folder":" folders"):files.size()+(audio?" tracks":" videos"));
                 list.setAdapter(new BaseAdapter(){
                     public int getCount(){return files==null?paths.size():files.size();}
                     public Object getItem(int i){return files==null?paths.get(i):files.get(i);}
@@ -172,7 +267,12 @@ public class Main extends Activity {
                     public View getView(int i,View old,ViewGroup parent){
                         LinearLayout card=box(false);
                         LinearLayout row=box(true);
-                        if(enabled("thumb") && (files!=null || enabled("covers"))){
+                        if(audio || files==null && (!enabled("thumb") || !enabled("covers"))){
+                            ImageView img=icon(files==null?R.drawable.ic_folders:R.drawable.ic_music,GREEN);
+                            img.setPadding(dp(13),dp(13),dp(13),dp(13));
+                            img.setBackground(shape((GREEN&0xffffff)|0x22000000,15));
+                            card.addView(img,dp(52),dp(52));row.setPadding(dp(14),0,0,0);
+                        }else if(enabled("thumb")){
                             Clip c=files==null?groups.get(paths.get(i)).get(0):files.get(i);
                             preview(card,c.uri);
                             row.setPadding(dp(12),0,0,0);
@@ -182,22 +282,34 @@ public class Main extends Activity {
                         card.setPadding(dp(10),dp(10),dp(10),dp(10));
                         if(files==null){
                             String path=paths.get(i);
-                            row.addView(label(new java.io.File(path).getName()+"   ›",18,GREEN));
-                            row.addView(label((enabled("paths")?path+"  ·  ":"")+groups.get(path).size()+" videos",13,GREY));
+                            TextView folderName=label(new File(path).getName(),17,ink);
+                            folderName.setTypeface(Typeface.DEFAULT_BOLD);folderName.setSingleLine();folderName.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                            row.addView(folderName);
+                            ImageView chevron=icon(R.drawable.ic_back,GREY);chevron.setRotation(180);
+                            card.addView(chevron,dp(19),dp(19));
+                            row.addView(label((enabled("paths")?path+"  ·  ":"")+groups.get(path).size()+(audio?" tracks":" videos"),13,GREY));
                         }else{
                             Clip clip=files.get(i);
                             int pos=enabled("resume")?prefs.getInt(clip.uri.toString(),0):0;
                             TextView title=label(clip.title,16,Color.WHITE);title.setMaxLines(2);title.setEllipsize(android.text.TextUtils.TruncateAt.END);row.addView(title);
                             String badge=enabled("lastMark") && clip.uri.toString().equals(prefs.getString("lastUri",""))?"LAST PLAYED  ·  ":
                                 enabled("newMark") && clip.added>System.currentTimeMillis()/1000-604800?"NEW  ·  ":"";
-                            row.addView(label(badge+(pos>0?"Resume "+time(pos)+"  /  ":"")+time(clip.duration),14,GREEN));
+                            if(audio)row.addView(label(clip.artist+"  ·  "+time(clip.duration),13,GREY));
+                            else row.addView(label(badge+(pos>0?"Resume "+time(pos)+"  /  ":"")+time(clip.duration),14,GREEN));
                         }
                         return card;
                     }
                 });
                 list.setOnItemClickListener((parent,row,i,id)->{
                     if(files==null){selected=paths.get(i);home();}
-                    else open(files.get(i).uri);
+                    else {
+                        if(audio){
+                            queue.clear();songNames.clear();
+                            for(Clip song:files){queue.add(song.uri);songNames.put(song.uri,song.title);}
+                            music=true;
+                        }
+                        open(files.get(i).uri);
+                    }
                 });
             });
         });
@@ -214,7 +326,7 @@ public class Main extends Activity {
     final String[] sizes={"Best fit","Fill screen","Stretch","100% original"};
     String installed(){
         try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}
-        catch(Exception ex){return "1.5";}
+        catch(Exception ex){return "1.6";}
     }
     Bounds bounds=new Bounds();
     FrameLayout viewport;
@@ -318,6 +430,8 @@ public class Main extends Activity {
     int num(String key,int def){return prefs.getInt(key,def);}
     boolean music,holding,pausedByApp;
     float beforeHold;
+    Map<Uri,String> songNames=new HashMap<>();
+    String songName(Uri uri){return songNames.containsKey(uri)?songNames.get(uri):name(uri);}
     List<Uri> queue=new ArrayList<>();
     SubtitleView captions;
     TextView nowTitle;
@@ -463,11 +577,15 @@ public class Main extends Activity {
                 if(orientation!=0)setRequestedOrientation(orientation==1?6:7);
                 viewport.requestLayout();
             }
+            public void onMediaMetadataChanged(androidx.media3.common.MediaMetadata meta){
+                if(owner==player && music)albumArt(meta.artworkData);
+            }
             public void onMediaItemTransition(MediaItem item,int reason){
                 if(owner!=player || item==null || !music || queue.isEmpty())return;
                 current=queue.get(owner.getCurrentMediaItemIndex());
-                nowTitle.setText(name(current));
-                if(art!=null)art.setText("♫\n"+name(current));
+                nowTitle.setText(songName(current));
+                if(cover!=null){cover.setImageResource(R.drawable.ic_music);cover.setColorFilter(GREEN);}
+                if(art!=null)art.setText((owner.getCurrentMediaItemIndex()+1)+" / "+queue.size()+"\n"+songName(current));
             }
             public void onIsPlayingChanged(boolean playing){
                 if(owner!=player)return;
@@ -498,7 +616,7 @@ public class Main extends Activity {
         if(music){
             List<MediaItem> songs=new ArrayList<>();
             for(Uri u:queue)songs.add(MediaItem.fromUri(u));
-            owner.setMediaItems(songs);
+            owner.setMediaItems(songs,Math.max(0,queue.indexOf(current)),0);
             owner.setRepeatMode(num("repeat",0));
             owner.setShuffleModeEnabled(enabled("shuffle"));
         }else owner.setMediaItem(MediaItem.fromUri(current));
@@ -508,6 +626,27 @@ public class Main extends Activity {
         tick.run();
     }
     TextView art;
+    ImageView cover;
+    void albumArt(byte[] data){
+        if(data==null || cover==null)return;
+        ImageView target=cover;
+        Uri track=current;
+        previews.execute(()->{
+            BitmapFactory.Options options=new BitmapFactory.Options();
+            options.inJustDecodeBounds=true;
+            BitmapFactory.decodeByteArray(data,0,data.length,options);
+            if(options.outWidth<=0 || options.outHeight<=0)return;
+            options.inSampleSize=1;
+            while(Math.max(options.outWidth,options.outHeight)/options.inSampleSize>768)options.inSampleSize*=2;
+            options.inJustDecodeBounds=false;
+            Bitmap bitmap=BitmapFactory.decodeByteArray(data,0,data.length,options);
+            if(bitmap!=null)runOnUiThread(()->{
+                if(target==cover && track.equals(current)){
+                    target.clearColorFilter();target.setImageBitmap(bitmap);
+                }
+            });
+        });
+    }
     static final String DOWNLOADS="https://raw.githubusercontent.com/alkeribru22/Luma-video-player/downloads/";
     void checkUpdate(){
         Toast.makeText(this,"Checking GitHub…",0).show();
@@ -548,43 +687,23 @@ public class Main extends Activity {
         generation++;
         palette();
         if(video!=null){save(); video.stopPlayback();}
-        root.setKeepScreenOn(false);holding=false;pausedByApp=false;music=false;art=null;root.setOnTouchListener(null);dragging=false;video=null; current=null; player=null;
+        root.setKeepScreenOn(false);holding=false;pausedByApp=false;music=false;art=null;cover=null;root.setOnTouchListener(null);dragging=false;video=null; current=null; player=null;
         handler.removeCallbacksAndMessages(null);
         screen=-2;immersive(false);
         root.removeAllViews(); root.setBackgroundColor(DARK);
         LinearLayout page=box(true); page.setGravity(Gravity.TOP);
         page.setPadding(dp(20),dp(16),dp(20),dp(82)); root.addView(page);
-        LinearLayout head=box(false);
-        flex(head,label("Luma",34,Color.WHITE));
-        head.addView(button("Open video",true,v->{
-            Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                .setType("video/*");
-            startActivityForResult(pick,1);
-        }));
-        page.addView(head);
-        LinearLayout tabs=box(false);
-        GradientDrawable glass=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{0xe6414e49,0xea1c2522});
-        glass.setCornerRadius(dp(36));glass.setStroke(dp(1),0x55ffffff);
-        tabs.setBackground(glass);tabs.setPadding(dp(6),dp(6),dp(6),dp(6));tabs.setElevation(dp(9));
-        FrameLayout.LayoutParams bar=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);
-        bar.setMargins(dp(18),0,dp(18),dp(12));
-        root.addView(tabs,bar);
-        for(int i=0;i<2;i++){
-            boolean libraryTab=i==0;
-            TextView tab=button(libraryTab?"Folders":"More",libraryTab==folders,v->{
-                folders=libraryTab;selected=null;home();
-            });
-            if(libraryTab!=folders){tab.setBackgroundColor(Color.TRANSPARENT);tab.setTextColor(Color.WHITE);}
-            flex(tabs,tab);
-        }
+        libraryHeader(page);navigation();
         if(folders)browse(page);
-        else {
-            TextView heading=label("More",24,GREEN);
-            heading.setPadding(0,dp(20),0,dp(16));page.addView(heading);
-            page.addView(button("Settings   ›",false,v->settings(-1)));
-            page.addView(new Space(this),1,dp(10));
-            page.addView(button("Play music",false,v->pick(43,"audio/*")));
+        else{
+            ScrollView scroll=new ScrollView(this);page.addView(scroll);
+            LinearLayout menu=box(true);scroll.addView(menu);
+            group(menu,"Library");
+            entry(menu,"Watch history","Continue watching recent videos",()->settings(11));
+            entry(menu,"Choose audio files","Build a custom queue",()->pick(43,"audio/*"));
+            group(menu,"Preferences");
+            entry(menu,"Settings","Appearance, playback and media access",()->settings(-1));
+            entry(menu,"About Luma","Version "+installed()+" · Check for updates",()->settings(7));
         }
     }
     protected void onActivityResult(int request,int result,Intent data){
@@ -592,7 +711,7 @@ public class Main extends Activity {
         if(result!=RESULT_OK || data==null)return;
         Uri u=data.getData();
         if(request==43){
-            queue.clear();
+            queue.clear();songNames.clear();
             ClipData clips=data.getClipData();
             if(clips!=null){for(int i=0;i<clips.getItemCount();i++)queue.add(clips.getItemAt(i).getUri());}
             else if(u!=null)queue.add(u);
@@ -607,9 +726,9 @@ public class Main extends Activity {
     }
     final Map<String,Integer> schema=new LinkedHashMap<>();
     void schema(){
-        for(String key:("mint soft ascending auto double seekSwipe light volume pinch sound subs resume startup thumb large paths covers "+
+        for(String key:("soft ascending auto double seekSwipe light volume pinch sound subs resume startup thumb large paths covers "+
             "lastMark newMark history material pip remember focus disconnect panel pan longPress styles").split(" "))schema.put(key,-1);
-        for(String key:"tunnel background rememberLight shuffle bold systemStyle subBg".split(" "))schema.put(key,-2);
+        for(String key:"mint tunnel background rememberLight shuffle bold systemStyle subBg".split(" "))schema.put(key,-2);
         schema.put("musicBg",-1);
         for(String item:("theme:4 size:4 orientation:4 timeout:4 speed:6 musicSpeed:6 repeat:3 boost:4 balance:3 "+
             "seekSense:4 lightSense:4 volumeSense:4 step:5 audioLang:20 subLang:20 encoding:6 font:3 textSize:5 position:4 generation:3 frame:6").split(" ")){
@@ -622,11 +741,11 @@ public class Main extends Activity {
     void palette(){
         int theme=num("theme",0);
         boolean light=theme==2 || theme==3 && (getResources().getConfiguration().uiMode&48)==16;
-        DARK=light?0xfff2f6f3:theme==1?Color.BLACK:0xff101412;
-        CARD=light?0xffffffff:0xff202622;
+        DARK=light?0xfff2f6f3:theme==1?Color.BLACK:0xff0d121b;
+        CARD=light?0xffffffff:0xff192231;
         ink=light?0xff17251b:Color.WHITE;
         GREY=light?0xff51605a:0xffbdc7bf;
-        GREEN=enabled("mint")?(light?0xff186639:0xffbafa91):(light?0xff145bae:0xff93ceff);
+        GREEN=prefs.getBoolean("mint",false)?(light?0xff186639:0xffbafa91):(light?0xff145bae:0xff58b8ff);
 
     }
     void pick(int code,String type){
@@ -980,7 +1099,7 @@ public class Main extends Activity {
     }
     Runnable hide=()->{if(!music && video!=null && video.isPlaying()&&!dragging)controls.setVisibility(View.GONE);};
     void refresh(){
-        play.setText(video.isPlaying()?"Pause":"Play");
+        transport();
         handler.removeCallbacks(hide); int timeout=prefs.getInt("timeout",1);if(timeout<3)handler.postDelayed(hide,new int[]{2000,3500,6000}[timeout]);
     }
     Runnable tick=new Runnable(){
@@ -989,7 +1108,7 @@ public class Main extends Activity {
             if(!dragging && player!=null){
                 seek.setProgress(video.getCurrentPosition());
                 displayTime(video.getCurrentPosition());
-                play.setText(video.isPlaying()?"Pause":"Play");
+                transport();
             }
             handler.postDelayed(this,500);
         }
@@ -999,7 +1118,7 @@ public class Main extends Activity {
         if(enabled("rememberLight")){
             WindowManager.LayoutParams lp=getWindow().getAttributes();lp.screenBrightness=prefs.getFloat("lightValue",-1);getWindow().setAttributes(lp);
         }
-        DARK=0xff101412;CARD=0xff202622;GREY=0xffbdc7bf;GREEN=enabled("mint")?0xffbafa91:0xff93ceff;
+        DARK=0xff0d121b;CARD=0xff192231;GREY=0xffbdc7bf;GREEN=prefs.getBoolean("mint",false)?0xffbafa91:0xff58b8ff;
         if(enabled("material") && Build.VERSION.SDK_INT>=31){
             GREEN=getColor(android.R.color.system_accent1_200);
             CARD=getColor(android.R.color.system_neutral1_800);
@@ -1015,9 +1134,8 @@ public class Main extends Activity {
         video=new Screen();
         viewport.addView(video,new FrameLayout.LayoutParams(-1,-1));
         if(music){
-            art=label("♫",23,Color.WHITE);art.setGravity(17);art.setPadding(dp(18),0,dp(18),dp(140));
-            art.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff345045,0xff161430}));
-            root.addView(art);
+            root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff106caf,0xff152c46,0xff090e19}));
+            video.setVisibility(View.INVISIBLE);
         }
         captions();
         View surface=new View(this);
@@ -1026,7 +1144,7 @@ public class Main extends Activity {
             new int[]{0xb0000000,0x12000000,0xc0000000}));
         controls.setPadding(dp(12),dp(8),dp(12),dp(10));root.addView(controls);
         LinearLayout top=box(false);controls.addView(top);
-        top.addView(button("‹  Library",false,v->home()));
+        top.addView(action(R.drawable.ic_back,"Back to library",v->home()),dp(46),dp(46));
         TextView title=label("   "+name(uri),16,Color.WHITE);nowTitle=title;title.setSingleLine();flex(top,title);
         top.addView(button("Tracks",false,v->tracks()));
         if(!music && enabled("pip") && getPackageManager().hasSystemFeature("android.software.picture_in_picture"))
@@ -1034,23 +1152,31 @@ public class Main extends Activity {
                 try{if(player!=null)enterPictureInPictureMode(new PictureInPictureParams.Builder().build());}
                 catch(Exception e){Toast.makeText(this,"Picture-in-picture unavailable",0).show();}
             }));
-        controls.addView(new Space(this),new LinearLayout.LayoutParams(-1,0,1));
+        if(music){
+            cover=icon(R.drawable.ic_music,GREEN);
+            cover.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            cover.setPadding(dp(22),dp(12),dp(22),dp(12));
+            controls.addView(cover,new LinearLayout.LayoutParams(-1,0,1));
+            art=label(songName(uri),18,Color.WHITE);art.setGravity(Gravity.CENTER);
+            art.setMaxLines(2);art.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            art.setPadding(0,0,0,dp(10));controls.addView(art);
+        }else controls.addView(new Space(this),new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout mid=box(false);mid.setGravity(17);controls.addView(mid);
-        mid.addView(button(music?"Prev":"−"+step()+" s",false,v->{if(music)player.seekToPrevious();else jump(-step()*1000);}));
+        if(music)mid.addView(action(R.drawable.ic_previous,"Previous song",v->player.seekToPrevious()),dp(50),dp(50));else mid.addView(button("−"+step()+" s",false,v->jump(-step()*1000)));
         play=button("Play",true,v->{
             if(player==null)return;
             if(video.isPlaying())video.pause();else video.start();
             refresh();
         });
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(92),dp(58));p.setMargins(dp(12),0,dp(12),0);mid.addView(play,p);
-        mid.addView(button(music?"Next":"+"+step()+" s",false,v->{if(music)player.seekToNext();else jump(step()*1000);}));
-        controls.addView(new Space(this),new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(66),dp(66));p.setMargins(dp(12),0,dp(12),0);mid.addView(play,p);
+        if(music)mid.addView(action(R.drawable.ic_next,"Next song",v->player.seekToNext()),dp(50),dp(50));else mid.addView(button("+"+step()+" s",false,v->jump(step()*1000)));
+        if(!music)controls.addView(new Space(this),new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout bottom=box(false); controls.addView(bottom);
         resize=button("Fit",false,v->new AlertDialog.Builder(this).setTitle("Video size")
             .setItems(sizes,(d,i)->resetSize(i)).show());
         if(!music)bottom.addView(resize);
         else bottom.addView(button("Queue",false,v->{
-            String[] names=new String[queue.size()];for(int i=0;i<names.length;i++)names[i]=name(queue.get(i));
+            String[] names=new String[queue.size()];for(int i=0;i<names.length;i++)names[i]=songName(queue.get(i));
             new AlertDialog.Builder(this).setTitle("Queue").setItems(names,(d,i)->{player.seekTo(i,0);player.play();}).show();
         }));
         resetSize(prefs.getInt("size",1));
@@ -1130,6 +1256,6 @@ public class Main extends Activity {
     protected void onResume(){super.onResume();if(pausedByApp && video!=null){pausedByApp=false;video.start();}}
     protected void onStop(){save();if(video!=null && !background() && !isInPictureInPictureMode() && video.isPlaying()){pausedByApp=true;video.pause();}super.onStop();}
     protected void onRestart(){super.onRestart();if(video==null && folders)home();}
-    public void onBackPressed(){if(video!=null)home();else if(screen>=-1)settingsBack();else if(!folders){folders=true;home();}else if(selected!=null){selected=null;home();}else super.onBackPressed();}
+    public void onBackPressed(){if(video!=null)home();else if(screen>=-1)settingsBack();else if(selected!=null){selected=null;home();}else if(!folders || audioTab){folders=true;audioTab=false;home();}else super.onBackPressed();}
     protected void onDestroy(){if(video!=null)video.stopPlayback();handler.removeCallbacksAndMessages(null);scanner.shutdownNow();previews.shutdownNow();super.onDestroy();}
 }
