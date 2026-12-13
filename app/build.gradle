@@ -1,0 +1,11 @@
+plugins { id 'com.android.application' version '8.7.3' }
+android {
+ namespace 'dev.luma.player'
+ compileSdk 34
+ defaultConfig {
+  minSdk 26
+  targetSdk 34
+  versionCode 1
+  versionName '1.0'
+ }
+}
