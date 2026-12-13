@@ -1,17 +1,17 @@
 # Luma Video Player
 
-Luma is a lightweight Android app for watching local videos offline. Pick a few files, play one, and return later to continue where you left off. Luma works without an account and has no ads or analytics.
+Luma is a lightweight Android app for watching local videos and listening to music offline. Pick a few files, play one, and return later to continue where you left off. Luma works without an account and has no ads or analytics.
 
-**Android 8.0+ · Java · Version 1.4 · Early build**
+**Android 8.0+ · Java · Version 1.5 · Early build**
 
-[![Download Luma APK](https://img.shields.io/badge/Download_APK-Android_8.0%2B-BAFA91?style=for-the-badge&logo=android)](https://raw.githubusercontent.com/alkeribru22/Luma-video-player/downloads/Luma-1.4-preview.apk)
+[![Download Luma APK](https://img.shields.io/badge/Download_APK-Android_8.0%2B-BAFA91?style=for-the-badge&logo=android)](https://raw.githubusercontent.com/alkeribru22/Luma-video-player/downloads/Luma-1.5-preview.apk)
 
-**[Download Luma 1.4 Preview (.apk)](https://raw.githubusercontent.com/alkeribru22/Luma-video-player/downloads/Luma-1.4-preview.apk)** · Debug-signed build · Untested on physical devices
+**[Download Luma 1.5 Preview (.apk)](https://raw.githubusercontent.com/alkeribru22/Luma-video-player/downloads/Luma-1.5-preview.apk)** · Debug-signed build · Untested on physical devices
 
 <details>
 <summary>Verify the APK with SHA-256</summary>
 
-`3aabcfdb7907db41ec0a94c24bffe5a442454feed83c16019cef232fdb240101`
+`f3ddf4ed50e978fab043f45e6ca6c8c9de2278caefe72910d578abcd298f9b06`
 
 </details>
 
@@ -32,14 +32,29 @@ Use the floating bottom bar to switch between **Folders** and **More**. Tap **Se
 
 | Section | Options |
 | --- | --- |
-| Appearance | Green or blue accent, soft dark or black background |
-| Media library | Thumbnails, folder covers, folder paths, sort direction and permissions |
-| Player | Video size, orientation, control timeout and autoplay |
-| Gestures | Double-tap, swipe seeking, brightness, volume and pinch zoom |
-| Audio | Sound and stereo balance |
-| Subtitle | Automatic embedded subtitles and Android caption settings |
-| General | Remember or clear playback positions, startup tab |
-| About | Installed version and **Check for updates** |
+| Appearance | Dark, AMOLED black, Light or Follow system, with green or blue accents |
+| Media library | Last played and New badges, scan folders, history, thumbnails and sorting |
+| Player | Material You controls, timeout, size, resume, speed, autoplay, tunneling, PiP, background play, brightness memory, track memory and orientation |
+| Gestures | Independent seek, brightness and volume sensitivity, pinch, pan, double-tap, long press and skip interval |
+| Audio | Language, focus, pause on disconnect, system volume panel, stereo balance and boost |
+| Music player | Choose songs, shuffle, repeat, playback speed and background play |
+| Subtitle | Language, encoding, system captions, font, bold, size, background, embedded styles and position |
+| General | Import, export, cache deletion, history clearing, startup screen and reset |
+| About | Version, update check and an empty Donation section |
+
+### Music and background play
+
+Choose **More → Play music** and select one or more audio files. Use **Queue**, **Prev** and **Next** to navigate. Music background playback defaults to on. Video background playback is opt-in under Player. Press Home to continue listening. Returning to the library ends playback. Background playback uses a media foreground service and a wake lock. Android may restrict notification visibility.
+
+### Library and settings backups
+
+**New** marks videos added within seven days. **Watch history** lists up to 100 recently played videos. Manage folders controls which indexed folders appear in the library. Hybrid smart samples frames around the chosen position and later in the clip to avoid very dark or bright previews.
+
+Use **General → Export settings** to save JSON. Import validates the values and asks before replacing preferences. Backups omit history, media paths, folder exclusions, per-file selections and saved brightness. Reset keeps history and files. Delete thumbnail cache clears Luma’s in-memory previews.
+
+### Audio and subtitles
+
+Select **Tracks → Open SRT or WebVTT file** during playback. Set the encoding before opening a file. Turn off system caption style and embedded styles to prioritize your own font and background. Preferred languages depend on track metadata. Android hardware and output devices determine whether tunneling, stereo processing and volume boost are available. Boost defaults to off. Start at low volume.
 
 You can also choose Luma from **Open with** in a file manager that shares video content with other apps.
 
@@ -49,11 +64,12 @@ You can also choose Luma from **Open with** in a file manager that shares video 
 | --- | --- |
 | Show or hide controls | Tap the video once |
 | Pause or continue | Tap the center button |
-| Skip back or ahead 10 seconds | Double-tap the left or right half, or use the skip buttons |
+| Skip back or ahead (default 10 seconds) | Double-tap the left or right half, or use the skip buttons |
 | Jump to a specific moment | Drag the timeline |
 | Check playback time | Elapsed time is on the left. Tap the right timestamp to switch between total and remaining time |
 | Resize the picture | Choose Best fit, Fill screen, Stretch or 100% original (1:1 pixels) |
 | Zoom freely | Pinch to 400% and pan with two fingers. Fill screen and Stretch stop at 100% when zooming out. Other modes allow 25% |
+| Temporary 2× speed | Hold the picture, then release to restore speed |
 | Seek | Swipe horizontally and release to jump |
 | Brightness and volume | Swipe vertically on the left for window brightness or on the right for system media volume |
 | Audio and captions | Tap Tracks to choose supported embedded tracks |
@@ -67,7 +83,7 @@ The player uses a dark interface and hides controls automatically during playbac
 
 Folder browsing reads Android’s video index. Android 13 and newer use video permission. On Android 14 and newer, you can limit access to selected videos. Android 8–12 require the older shared storage read permission to browse folders. You can decline and use the system file picker instead. Change access in Android settings under Apps → Luma → Permissions.
 
-Luma uses internet permission for **More → Settings → About → Check for updates**. This manual check reads version.txt from the GitHub downloads branch. If a newer preview exists you can open the APK download in a browser. Installation requires your approval. Local playback works offline. It stores preferences and optional resume positions locally. Older versions may have saved file references and names. For offline playback, choose files already stored on your device.
+Luma uses internet permission for **More → Settings → About → Check for updates**. This manual check reads version.txt from the GitHub downloads branch. If a newer preview exists you can open the APK download in a browser. Installation requires your approval. Local playback works offline. Preferences, watch history, track choices and resume positions are local. Audio settings permission supports audio processing. Older versions may have saved file references and names. For offline playback, choose files already stored on your device.
 
 ## Compatibility and troubleshooting
 
@@ -75,7 +91,7 @@ Luma uses internet permission for **More → Settings → About → Check for up
 - **PiP is missing or unavailable.** Check device support and the app’s picture-in-picture permission in Android settings.
 - **The library feels slow.** Large collections can use substantial memory. Try adding fewer videos at a time.
 
-Only indexed videos that Android allows Luma to read appear in Folders. External subtitle files are unsupported. Playback and gestures still need testing on a physical device.
+Only indexed videos that Android allows Luma to read appear in Folders. External subtitle loading supports SRT and WebVTT. Playback and gestures still need testing on a physical device.
 
 ## Build and install
 
@@ -103,7 +119,7 @@ If an earlier build was signed with a different key, Android may require uninsta
 | [AndroidManifest.xml](app/src/main/AndroidManifest.xml) | App entry point, video file handling, and picture-in-picture support |
 | [app/build.gradle](app/build.gradle) | SDK versions, application ID, and build configuration |
 
-Luma uses Android’s VideoView and MediaPlayer APIs. The project was inspired by [Next Player](https://f-droid.org/packages/dev.anilbeesetti.nextplayer/).
+Luma uses AndroidX Media3 ExoPlayer 1.4.1. The project was inspired by [Next Player](https://f-droid.org/packages/dev.anilbeesetti.nextplayer/).
 
 ## Reporting issues
 
