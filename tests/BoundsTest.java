@@ -4,8 +4,8 @@ public class BoundsTest {
     public static void main(String[] args){
         Bounds b=new Bounds();
         int count=0;
-        for(int w:new int[]{360,801,1920})
-        for(int h:new int[]{320,721,1080})
+        for(int w:new int[]{360,801,1920,2048})
+        for(int h:new int[]{320,721,1080,922})
         for(int vw:new int[]{720,1920})
         for(int vh:new int[]{1080,1280})
         for(int mode=0;mode<4;mode++)

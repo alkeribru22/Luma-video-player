@@ -55,9 +55,18 @@ public class Main extends Activity {
     }
     public void onCreate(Bundle state){
         super.onCreate(state);
-        prefs=getSharedPreferences("library",0);
+        prefs=getSharedPreferences("library",0);folders=enabled("startup");
         root=new FrameLayout(this);
         root.setOnApplyWindowInsetsListener((v,i)->{
+            if(current!=null){
+                v.setPadding(0,0,0,0);
+                if(controls!=null && Build.VERSION.SDK_INT>=28){
+                    DisplayCutout cut=i.getDisplayCutout();
+                    controls.setPadding(dp(12)+(cut==null?0:cut.getSafeInsetLeft()),dp(8)+(cut==null?0:cut.getSafeInsetTop()),
+                        dp(12)+(cut==null?0:cut.getSafeInsetRight()),dp(10)+(cut==null?0:cut.getSafeInsetBottom()));
+                }
+                return i;
+            }
             v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;
         });
         setContentView(root);
@@ -145,20 +154,27 @@ public class Main extends Activity {
                     public Object getItem(int i){return files==null?paths.get(i):files.get(i);}
                     public long getItemId(int i){return i;}
                     public View getView(int i,View old,ViewGroup parent){
+                        LinearLayout card=box(false);
                         LinearLayout row=box(true);
-                        row.setBackground(shape(CARD,16));
-                        row.setPadding(dp(16),dp(15),dp(16),dp(15));
+                        if(enabled("thumb") && (files!=null || enabled("covers"))){
+                            Clip c=files==null?groups.get(paths.get(i)).get(0):files.get(i);
+                            preview(card,c.uri);
+                            row.setPadding(dp(12),0,0,0);
+                        }
+                        flex(card,row);
+                        card.setBackground(shape(CARD,16));
+                        card.setPadding(dp(10),dp(10),dp(10),dp(10));
                         if(files==null){
                             String path=paths.get(i);
                             row.addView(label(new java.io.File(path).getName()+"   ›",18,GREEN));
-                            row.addView(label(path+"  ·  "+groups.get(path).size()+" videos",13,GREY));
+                            row.addView(label((enabled("paths")?path+"  ·  ":"")+groups.get(path).size()+" videos",13,GREY));
                         }else{
                             Clip clip=files.get(i);
                             int pos=enabled("resume")?prefs.getInt(clip.uri.toString(),0):0;
-                            row.addView(label(clip.title,16,Color.WHITE));
+                            TextView title=label(clip.title,16,Color.WHITE);title.setMaxLines(2);title.setEllipsize(android.text.TextUtils.TruncateAt.END);row.addView(title);
                             row.addView(label((pos>0?"Resume "+time(pos)+"  /  ":"")+time(clip.duration),14,GREEN));
                         }
-                        return row;
+                        return card;
                     }
                 });
                 list.setOnItemClickListener((parent,row,i,id)->{
@@ -177,7 +193,7 @@ public class Main extends Activity {
     }
     float zoom,offsetX,offsetY;
     int mode;
-    final String[] sizes={"Best fit","Crop","Stretch","100% original"};
+    final String[] sizes={"Best fit","Fill screen","Stretch","100% original"};
     String installed(){
         try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}
         catch(Exception ex){return "1.3";}
@@ -232,15 +248,15 @@ public class Main extends Activity {
                     light=getWindow().getAttributes().screenBrightness;
                     if(light<0)light=android.provider.Settings.System.getInt(getContentResolver(),"screen_brightness",128)/255f;
                 }else if(type==MotionEvent.ACTION_UP || type==MotionEvent.ACTION_CANCEL){
-                    if(action==1 && type==MotionEvent.ACTION_UP)video.seekTo(target);
+                    if(action==1 && enabled("seekSwipe") && type==MotionEvent.ACTION_UP)video.seekTo(target);
                     action=0;
                 }else if(e.getPointerCount()==2){
-                    action=4;
+                    action=4;if(!enabled("pinch"))return true;
                     float cx=(e.getX(0)+e.getX(1)-w)/2,cy=(e.getY(0)+e.getY(1)-h)/2;
                     float distance=(float)Math.hypot(e.getX(0)-e.getX(1),e.getY(0)-e.getY(1));
                     if(type==MotionEvent.ACTION_MOVE && span>1){
                         float before=zoom;
-                        zoom=Math.max(.25f,Math.min(4f,zoom*distance/span));
+                        zoom=Math.max(mode==1 || mode==2?1f:.25f,Math.min(4f,zoom*distance/span));
                         offsetX=cx+(offsetX-lastX)*zoom/before;
                         offsetY=cy+(offsetY-lastY)*zoom/before;
                         transform();hint(Math.round(zoom*100)+"%");
@@ -250,16 +266,16 @@ public class Main extends Activity {
                     float dx=e.getX()-x,dy=y-e.getY();
                     if(action==0 && Math.hypot(dx,dy)>dp(12))
                         action=Math.abs(dx)>Math.abs(dy)?1:x<w/2?2:3;
-                    if(action==1){
+                    if(action==1 && enabled("seekSwipe")){
                         int duration=video.getDuration();
                         target=Math.max(0,Math.min(duration,initial+Math.round(dx/w*Math.min(duration,120000))));
                         hint(time(target)+" / "+time(duration));
-                    }else if(action==2){
+                    }else if(action==2 && enabled("light")){
                         WindowManager.LayoutParams attrs=getWindow().getAttributes();
                         attrs.screenBrightness=Math.max(.02f,Math.min(1f,light+dy/h));
                         getWindow().setAttributes(attrs);
                         hint("Brightness  "+Math.round(attrs.screenBrightness*100)+"%");
-                    }else if(action==3){
+                    }else if(action==3 && enabled("volume")){
                         int max=audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
                         int value=Math.max(0,Math.min(max,volume+Math.round(max*dy/h)));
                         try{audio.setStreamVolume(AudioManager.STREAM_MUSIC,value,0);}
@@ -338,8 +354,8 @@ public class Main extends Activity {
         if(video!=null){save(); video.stopPlayback();}
         root.setOnTouchListener(null);dragging=false;video=null; current=null; player=null;
         handler.removeCallbacksAndMessages(null);
-        root.setSystemUiVisibility(0);
-        root.removeAllViews(); root.setBackgroundColor(DARK);
+        screen=-2;immersive(false);
+        root.removeAllViews(); root.setBackgroundColor(enabled("soft")?DARK:Color.BLACK);
         LinearLayout page=box(true); page.setGravity(Gravity.TOP);
         page.setPadding(dp(20),dp(16),dp(20),dp(82)); root.addView(page);
         LinearLayout head=box(false);
@@ -370,7 +386,7 @@ public class Main extends Activity {
         else {
             TextView heading=label("More",24,GREEN);
             heading.setPadding(0,dp(20),0,dp(16));page.addView(heading);
-            page.addView(button("Settings   ›",false,v->settings()));
+            page.addView(button("Settings   ›",false,v->settings(-1)));
         }
     }
     protected void onActivityResult(int request,int result,Intent data){
@@ -378,40 +394,145 @@ public class Main extends Activity {
         if(request==1 && result==RESULT_OK && data!=null && data.getData()!=null)open(data.getData());
     }
     boolean enabled(String key){return prefs.getBoolean(key,true);}
-    void toggle(String title,String key,String option){
-        new AlertDialog.Builder(this).setTitle(title)
-            .setMultiChoiceItems(new String[]{option},new boolean[]{enabled(key)},(dialog,index,value)->{
-                prefs.edit().putBoolean(key,value).apply();
-                if(key.equals("mint"))home();
-            }).setPositiveButton("Done",null).show();
+    final ThreadPoolExecutor previews=new ThreadPoolExecutor(2,2,0,TimeUnit.SECONDS,
+        new LinkedBlockingQueue<Runnable>(48),new ThreadPoolExecutor.DiscardOldestPolicy());
+    final android.util.LruCache<Uri,Bitmap> cache=new android.util.LruCache<Uri,Bitmap>(8*1024*1024){
+        protected int sizeOf(Uri key,Bitmap b){return b.getByteCount();}
+    };
+    void preview(LinearLayout row,Uri uri){
+        ImageView image=new ImageView(this);
+        image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        image.setBackground(shape(DARK,10));image.setClipToOutline(true);
+        int width=dp(enabled("large")?112:80);
+        row.addView(image,width,width*9/16);
+        Bitmap hit=cache.get(uri);
+        if(hit!=null){image.setImageBitmap(hit);return;}
+        image.setImageResource(android.R.drawable.ic_media_play);
+        image.post(()->{
+            if(!image.isAttachedToWindow())return;
+            previews.execute(()->{
+                Bitmap frame=cache.get(uri);
+                try{
+                    if(frame==null && Build.VERSION.SDK_INT>=29)
+                        frame=getContentResolver().loadThumbnail(uri,new android.util.Size(336,190),null);
+                    else if(frame==null)
+                        frame=android.provider.MediaStore.Video.Thumbnails.getThumbnail(getContentResolver(),
+                            ContentUris.parseId(uri),android.provider.MediaStore.Video.Thumbnails.MINI_KIND,null);
+                }catch(Exception ignored){}
+                if(frame==null && Build.VERSION.SDK_INT>=27){
+                    MediaMetadataRetriever reader=new MediaMetadataRetriever();
+                    try{
+                        reader.setDataSource(this,uri);
+                        frame=reader.getScaledFrameAtTime(-1,2,336,190);
+                    }catch(Exception ignored){}finally{try{reader.release();}catch(Exception ignored){}}
+                }
+                if(frame!=null){
+                    cache.put(uri,frame);
+                    Bitmap result=frame;
+                    runOnUiThread(()->{if(image.isAttachedToWindow())image.setImageBitmap(result);});
+                }
+            });
+        });
     }
-    void settings(){
-        String[] sections={"Appearance","Media library","Player","Gestures","Audio","Subtitle","General","About"};
-        new AlertDialog.Builder(this).setTitle("Settings").setItems(sections,(dialog,i)->{
-            String title=sections[i];
-            switch(i){
-                case 0:toggle(title,"mint","Use green accent instead of blue");break;
-                case 1:toggle(title,"ascending","Sort video titles A to Z (off for Z to A)");break;
-                case 2:
-                    new AlertDialog.Builder(this).setTitle("Default video size")
-                        .setSingleChoiceItems(sizes,prefs.getInt("size",0),(d,index)->{
-                            prefs.edit().putInt("size",index).apply();d.dismiss();
-                        }).show();break;
-                case 3:toggle(title,"double","Double-tap to skip 10 seconds");break;
-                case 4:toggle(title,"sound","Play video sound");break;
-                case 5:
-                    new AlertDialog.Builder(this).setTitle(title)
-                        .setMessage("Use Android caption preferences for supported embedded subtitles. These settings apply across apps.")
-                        .setPositiveButton("Caption settings",(d,n)->{
-                            try{startActivity(new Intent(android.provider.Settings.ACTION_CAPTIONING_SETTINGS));}
-                            catch(ActivityNotFoundException e){Toast.makeText(this,"Open Accessibility in Android settings",1).show();}
-                        }).setNegativeButton("Cancel",null).show();break;
-                case 6:toggle(title,"resume","Remember playback positions");break;
-                case 7:new AlertDialog.Builder(this).setTitle("About Luma")
-                    .setMessage("Luma Video Player "+installed()+" Preview\n\nOffline video playback for Android 8 and later. Only manual update checks contact GitHub.").setNeutralButton("Check for updates",(dialog2,num)->checkUpdate())
-                    .setPositiveButton("Done",null).show();break;
-            }
-        }).show();
+    void immersive(boolean playing){
+        if(Build.VERSION.SDK_INT>=28){
+            WindowManager.LayoutParams lp=getWindow().getAttributes();
+            lp.layoutInDisplayCutoutMode=playing?(Build.VERSION.SDK_INT>=30?3:1):0;
+            getWindow().setAttributes(lp);
+        }
+        if(Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(!playing);
+        root.setSystemUiVisibility(playing?5894:0);
+        if(playing)root.setPadding(0,0,0,0);
+        root.requestApplyInsets();
+    }
+    int screen=-2;
+    String[] sections={"Appearance","Media library","Player","Gestures","Audio","Subtitle","General","About","Thumbnails","Folders"};
+    String[] summaries={"Color and contrast","Folders, previews and sorting","Video size, rotation and controls",
+        "Seek, volume, brightness and zoom","Sound and channel balance","Embedded tracks and captions",
+        "Playback history and startup","Version and updates","Preview images and size","Paths and folder covers"};
+    void entry(LinearLayout page,String text,String detail,Runnable click){
+        LinearLayout item=box(true);
+        item.setPadding(dp(18),dp(15),dp(18),dp(15));
+        item.setBackground(shape(CARD,18));
+        item.addView(label(text,17,Color.WHITE));
+        item.addView(label(detail,14,GREY));
+        item.setOnClickListener(v->click.run());
+        page.addView(item);page.addView(new Space(this),1,dp(7));
+    }
+    void option(LinearLayout page,String text,String key){
+        Switch sw=new Switch(this);
+        sw.setText(text);sw.setTextSize(16);sw.setTextColor(Color.WHITE);
+        sw.setBackground(shape(CARD,16));sw.setPadding(dp(16),dp(16),dp(16),dp(16));
+        sw.setChecked(enabled(key));
+        sw.setOnCheckedChangeListener((v,on)->{
+            prefs.edit().putBoolean(key,on).apply();
+            if(key.equals("mint") || key.equals("soft"))settings(screen);
+            if(key.equals("thumb") && !on)cache.evictAll();
+        });
+        page.addView(sw);page.addView(new Space(this),1,dp(7));
+    }
+    void choice(LinearLayout page,String name,String key,int fallback,String... options){
+        int idx=prefs.getInt(key,fallback);
+        entry(page,name,options[idx],()->new AlertDialog.Builder(this).setTitle(name)
+            .setSingleChoiceItems(options,idx,(d,i)->{
+                prefs.edit().putInt(key,i).apply();d.dismiss();settings(screen);
+            }).show());
+    }
+    void settingsBack(){
+        if(screen==-1)home();
+        else settings(screen>=8?1:-1);
+    }
+    void settings(int index){
+        screen=index;
+        GREEN=enabled("mint")?0xffbafa91:0xff93ceff;
+        root.removeAllViews();root.setBackgroundColor(enabled("soft")?DARK:Color.BLACK);
+        ScrollView scroll=new ScrollView(this);root.addView(scroll);
+        LinearLayout page=box(true);scroll.addView(page);
+        page.setPadding(dp(18),dp(18),dp(18),dp(30));
+        page.addView(button(index<0?"‹  More":index>=8?"‹  Media library":"‹  Settings",false,v->settingsBack()),-2,-2);
+        TextView header=label(index<0?"Settings":sections[index],30,GREEN);
+        header.setPadding(0,dp(18),0,dp(20));page.addView(header);
+        switch(index){
+            case -1:
+                for(int i=0;i<8;i++){int target=i;entry(page,sections[i],summaries[i],()->settings(target));}
+                break;
+            case 0:option(page,"Green accent (off for blue)","mint");option(page,"Soft dark background (off for black)","soft");break;
+            case 1:
+                entry(page,sections[8],summaries[8],()->settings(8));
+                entry(page,sections[9],summaries[9],()->settings(9));
+                option(page,"Sort A–Z (off for Z–A)","ascending");
+                entry(page,"Video access","Manage Android permissions",()->startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName()))));break;
+            case 2:
+                choice(page,"Default video size","size",1,sizes);
+                choice(page,"Orientation","orientation",0,"Follow device","Landscape","Portrait","Match video");
+                choice(page,"Hide controls after","timeout",1,"2 seconds","3.5 seconds","6 seconds","Never");
+                option(page,"Start playback automatically","auto");break;
+            case 3:
+                option(page,"Double-tap to skip","double");option(page,"Horizontal swipe to seek","seekSwipe");
+                option(page,"Left swipe up or down for brightness","light");
+                option(page,"Right swipe up or down for volume","volume");
+                option(page,"Pinch to zoom and pan","pinch");break;
+            case 4:option(page,"Play video sound","sound");
+                choice(page,"Stereo balance","balance",0,"Center","Left only","Right only");break;
+            case 5:option(page,"Allow automatic embedded subtitles","subs");
+                entry(page,"Caption style","Android text size, color and language",()->{
+                    try{startActivity(new Intent(android.provider.Settings.ACTION_CAPTIONING_SETTINGS));}
+                    catch(ActivityNotFoundException ex){Toast.makeText(this,"Open Android accessibility settings",1).show();}
+                });break;
+            case 6:option(page,"Remember playback positions","resume");
+                option(page,"Open Folders at startup (off for More)","startup");
+                entry(page,"Clear playback history","Keep all video files",()->new AlertDialog.Builder(this)
+                    .setMessage("Clear saved positions?").setNegativeButton("Cancel",null).setPositiveButton("Clear",(d,i)->{
+                        SharedPreferences.Editor edit=prefs.edit();
+                        for(String key:prefs.getAll().keySet())if(key.startsWith("content://"))edit.remove(key);
+                        edit.apply();Toast.makeText(this,"History cleared",0).show();
+                    }).show());break;
+            case 7:page.addView(label("Luma "+installed()+" Preview\n",18,Color.WHITE));
+                entry(page,"Check for updates","Check GitHub for a newer preview",this::checkUpdate);break;
+            case 8:option(page,"Video thumbnails","thumb");option(page,"Large previews","large");
+                entry(page,"Clear thumbnail cache","Release previews stored in memory",()->{cache.evictAll();Toast.makeText(this,"Cache cleared",0).show();});break;
+            case 9:option(page,"Show folder paths","paths");option(page,"Show folder covers","covers");break;
+        }
     }
     String time(int ms){
         int s=Math.max(ms,0)/1000;
@@ -426,7 +547,7 @@ public class Main extends Activity {
     Runnable hide=()->{if(video!=null && video.isPlaying()&&!dragging)controls.setVisibility(View.GONE);};
     void refresh(){
         play.setText(video.isPlaying()?"Pause":"Play");
-        handler.removeCallbacks(hide); handler.postDelayed(hide,3500);
+        handler.removeCallbacks(hide); int timeout=prefs.getInt("timeout",1);if(timeout<3)handler.postDelayed(hide,new int[]{2000,3500,6000}[timeout]);
     }
     Runnable tick=new Runnable(){
         public void run(){
@@ -440,9 +561,9 @@ public class Main extends Activity {
         }
     };
     void open(Uri uri){
-        current=uri; resume=enabled("resume")?prefs.getInt(uri.toString(),0):0;start=true;
+        current=uri; resume=enabled("resume")?prefs.getInt(uri.toString(),0):0;start=enabled("auto");
         root.removeAllViews();root.setBackgroundColor(Color.BLACK);
-        root.setSystemUiVisibility(5894);
+        immersive(true);
         viewport=new FrameLayout(this){
             protected void onLayout(boolean changed,int l,int t,int r,int b){
                 if(this==viewport && video!=null)positionVideo();
@@ -480,7 +601,7 @@ public class Main extends Activity {
         resize=button("Fit",false,v->new AlertDialog.Builder(this).setTitle("Video size")
             .setItems(sizes,(d,i)->resetSize(i)).show());
         bottom.addView(resize);
-        resetSize(prefs.getInt("size",0));
+        resetSize(prefs.getInt("size",1));
         flex(bottom,new Space(this));
         bottom.addView(button("Rotate",false,v->setRequestedOrientation(viewport.getWidth()>viewport.getHeight()?7:6)));
         flex(bottom,new Space(this));
@@ -533,10 +654,20 @@ public class Main extends Activity {
         });
         video.setOnPreparedListener(m->{
             float volume=enabled("sound")?1f:0f;
-            m.setVolume(volume,volume);
+            int balance=prefs.getInt("balance",0);
+            m.setVolume(balance==2?0:volume,balance==1?0:volume);
+            if(!enabled("subs")){
+                try{for(int type:new int[]{3,4}){
+                    int id=m.getSelectedTrack(type);
+                    if(id>=0)m.deselectTrack(id);
+                }}catch(RuntimeException ignored){}
+            }
+            int orientation=prefs.getInt("orientation",0);
+            if(orientation==3)orientation=m.getVideoWidth()>m.getVideoHeight()?1:2;
+            if(orientation!=0)setRequestedOrientation(orientation==1?6:7);
             player=m;viewport.requestLayout();seek.setMax(video.getDuration());
             if(resume>0 && resume<video.getDuration()-1000)video.seekTo(resume);
-            if(start)video.start(); refresh();
+            if(start)video.start();else if(resume==0)video.seekTo(1); refresh();
         });
         video.setOnCompletionListener(m->{
             prefs.edit().remove(uri.toString()).apply();resume=0;
@@ -563,6 +694,6 @@ public class Main extends Activity {
     protected void onResume(){super.onResume();if(video!=null && start && player!=null)video.start();}
     protected void onStop(){save();player=null;if(video!=null)video.suspend();super.onStop();}
     protected void onRestart(){super.onRestart();if(video!=null)video.resume();else if(folders)home();}
-    public void onBackPressed(){if(video!=null)home();else if(!folders){folders=true;home();}else if(selected!=null){selected=null;home();}else super.onBackPressed();}
-    protected void onDestroy(){handler.removeCallbacksAndMessages(null);scanner.shutdownNow();super.onDestroy();}
+    public void onBackPressed(){if(video!=null)home();else if(screen>=-1)settingsBack();else if(!folders){folders=true;home();}else if(selected!=null){selected=null;home();}else super.onBackPressed();}
+    protected void onDestroy(){handler.removeCallbacksAndMessages(null);scanner.shutdownNow();previews.shutdownNow();super.onDestroy();}
 }

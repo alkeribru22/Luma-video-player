@@ -2,16 +2,16 @@
 
 Luma is a lightweight Android app for watching local videos offline. Pick a few files, play one, and return later to continue where you left off. Luma works without an account and has no ads or analytics.
 
-**Android 8.0+ · Java · Version 1.3 · Early build**
+**Android 8.0+ · Java · Version 1.4 · Early build**
 
-[![Download Luma APK](https://img.shields.io/badge/Download_APK-Android_8.0%2B-BAFA91?style=for-the-badge&logo=android)](https://raw.githubusercontent.com/alkeribru22/Luma-video-player/downloads/Luma-1.3-preview.apk)
+[![Download Luma APK](https://img.shields.io/badge/Download_APK-Android_8.0%2B-BAFA91?style=for-the-badge&logo=android)](https://raw.githubusercontent.com/alkeribru22/Luma-video-player/downloads/Luma-1.4-preview.apk)
 
-**[Download Luma 1.3 Preview (.apk)](https://raw.githubusercontent.com/alkeribru22/Luma-video-player/downloads/Luma-1.3-preview.apk)** · Debug-signed build · Untested on physical devices
+**[Download Luma 1.4 Preview (.apk)](https://raw.githubusercontent.com/alkeribru22/Luma-video-player/downloads/Luma-1.4-preview.apk)** · Debug-signed build · Untested on physical devices
 
 <details>
 <summary>Verify the APK with SHA-256</summary>
 
-`9c29aa4177c8a5e2918697c35540c122e4fd0f513b46605c6315dd3e05651e1d`
+`3aabcfdb7907db41ec0a94c24bffe5a442454feed83c16019cef232fdb240101`
 
 </details>
 
@@ -22,19 +22,23 @@ Luma is a lightweight Android app for watching local videos offline. Pick a few 
 3. Tap a video in a folder or use **Open video** to play a single file with the system picker.
 4. Tap **Library** to return. Partially watched videos show a resume time when playback history is enabled.
 
+**Fill screen** uses the full display, including the cutout area where Android allows it. The image keeps its proportions and the edges may be cropped. Existing size preferences are preserved. To change them, open **More → Settings → Player → Default video size**. Choose **Best fit** to see the full frame. Borders in the video file itself may require extra pinch zoom.
+
+Video rows and folders show previews when Android can decode them. Manage these under **Media library → Thumbnails** and **Media library → Folders**.
+
 ## More → Settings
 
 Use the floating bottom bar to switch between **Folders** and **More**. Tap **Settings** in More.
 
 | Section | Options |
 | --- | --- |
-| Appearance | Green or blue accent |
-| Media library | Sort video titles A–Z or Z–A |
-| Player | Default to Best fit, Crop, Stretch or 100% original |
-| Gestures | Enable or disable double-tap seeking |
-| Audio | Enable or mute video sound |
-| Subtitle | Open Android caption preferences for compatible embedded tracks |
-| General | Remember playback positions |
+| Appearance | Green or blue accent, soft dark or black background |
+| Media library | Thumbnails, folder covers, folder paths, sort direction and permissions |
+| Player | Video size, orientation, control timeout and autoplay |
+| Gestures | Double-tap, swipe seeking, brightness, volume and pinch zoom |
+| Audio | Sound and stereo balance |
+| Subtitle | Automatic embedded subtitles and Android caption settings |
+| General | Remember or clear playback positions, startup tab |
 | About | Installed version and **Check for updates** |
 
 You can also choose Luma from **Open with** in a file manager that shares video content with other apps.
@@ -48,13 +52,13 @@ You can also choose Luma from **Open with** in a file manager that shares video 
 | Skip back or ahead 10 seconds | Double-tap the left or right half, or use the skip buttons |
 | Jump to a specific moment | Drag the timeline |
 | Check playback time | Elapsed time is on the left. Tap the right timestamp to switch between total and remaining time |
-| Resize the picture | Choose Best fit, Crop, Stretch or 100% original (1:1 pixels) |
-| Zoom freely | Pinch from 25% to 400% of the selected mode. Pan with two fingers. Choose Best fit to reset |
+| Resize the picture | Choose Best fit, Fill screen, Stretch or 100% original (1:1 pixels) |
+| Zoom freely | Pinch to 400% and pan with two fingers. Fill screen and Stretch stop at 100% when zooming out. Other modes allow 25% |
 | Seek | Swipe horizontally and release to jump |
 | Brightness and volume | Swipe vertically on the left for window brightness or on the right for system media volume |
 | Audio and captions | Tap Tracks to choose supported embedded tracks |
 | Orientation | Tap Rotate to switch portrait and landscape |
-| Adjust speed | Tap **1×** and select 0.5×, 0.75×, 1×, 1.35×, 1.5×, or 2× |
+| Adjust speed | Tap **1×** and select 0.5×, 0.75×, 1×, 1.25×, 1.5×, or 2× |
 | Watch while using another app | Tap **PiP** on devices with picture-in-picture support |
 
 The player uses a dark interface and hides controls automatically during playback.
