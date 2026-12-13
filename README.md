@@ -2,16 +2,16 @@
 
 Luma is a lightweight Android app for watching local videos offline. Pick a few files, play one, and return later to continue where you left off. Luma works without an account and has no ads or analytics.
 
-**Android 8.0+ · Java · Version 1.1 · Early build**
+**Android 8.0+ · Java · Version 1.2 · Early build**
 
-[![Download Luma APK](https://img.shields.io/badge/Download_APK-Android_8.0%2B-BAFA91?style=for-the-badge&logo=android)](https://raw.githubusercontent.com/alkeribru22/Luma-video-player/downloads/Luma-1.1-preview.apk)
+[![Download Luma APK](https://img.shields.io/badge/Download_APK-Android_8.0%2B-BAFA91?style=for-the-badge&logo=android)](https://raw.githubusercontent.com/alkeribru22/Luma-video-player/downloads/Luma-1.2-preview.apk)
 
-**[Download Luma 1.1 Preview (.apk)](https://raw.githubusercontent.com/alkeribru22/Luma-video-player/downloads/Luma-1.1-preview.apk)** · Debug-signed build · Untested on physical devices
+**[Download Luma 1.2 Preview (.apk)](https://raw.githubusercontent.com/alkeribru22/Luma-video-player/downloads/Luma-1.2-preview.apk)** · Debug-signed build · Untested on physical devices
 
 <details>
 <summary>Verify the APK with SHA-256</summary>
 
-`d3cd8061a21766a74b2b301edf3e281fde056e3ad333285df440344398f928f1`
+`9312a879b6872040bf5e815c751c60eded93d16381e4d2d750160323439219fc`
 
 </details>
 
@@ -19,10 +19,23 @@ Luma is a lightweight Android app for watching local videos offline. Pick a few 
 
 1. Download the APK above on your Android device, open it from Downloads, and tap **Install**. Then open Luma.
 2. In **Folders**, tap **Allow access** to browse videos grouped by folder. Open a folder to see durations and saved positions. Tap the folder heading or Back to return. Tap **Folders** to refresh.
-3. Alternatively, use **Add videos** to select individual files. Find these under **My videos**.
-4. Tap a video to play it. On Android 8.1 and later, Luma shows a thumbnail when it can extract a frame.
-5. Tap **Library** to return. A partially watched video shows **Resume** and your saved position.
-6. In **My videos**, tap **×** and confirm to remove an entry and its saved position. The original video stays on your device.
+3. Tap a video in a folder or use **Open video** to play a single file with the system picker.
+4. Tap **Library** to return. Partially watched videos show a resume time when playback history is enabled.
+
+## More → Settings
+
+Use the floating bottom bar to switch between **Folders** and **More**. Tap **Settings** in More.
+
+| Section | Options |
+| --- | --- |
+| Appearance | Green or blue accent |
+| Media library | Sort video titles A–Z or Z–A |
+| Player | Default to Fit, Fill or Stretch |
+| Gestures | Enable or disable double-tap seeking |
+| Audio | Enable or mute video sound |
+| Subtitle | Open Android caption preferences for compatible embedded tracks |
+| General | Remember playback positions |
+| About | App version and privacy summary |
 
 You can also choose Luma from **Open with** in a file manager that shares video content with other apps.
 
@@ -46,7 +59,7 @@ The player uses a dark interface and hides controls automatically during playbac
 
 Folder browsing reads Android’s video index. Android 13 and newer use video permission. On Android 14 and newer, you can limit access to selected videos. Android 8–12 require the older shared storage read permission to browse folders. You can decline and use the system file picker instead. Change access in Android settings under Apps → Luma → Permissions.
 
-Luma requests no internet or write permission. It stores file references, display names, and playback positions in local app preferences. For offline playback, choose files already stored on your device.
+Luma requests no internet or write permission. It stores preferences and optional resume positions locally. Older versions may have saved file references and names. For offline playback, choose files already stored on your device.
 
 ## Compatibility and troubleshooting
 
@@ -78,7 +91,7 @@ If an earlier build was signed with a different key, Android may require uninsta
 
 | File | Purpose |
 | --- | --- |
-| [Main.java](app/src/main/java/dev/luma/player/Main.java) | Library, thumbnails, playback, gestures, and saved positions |
+| [Main.java](app/src/main/java/dev/luma/player/Main.java) | Library, settings, playback, gestures, and saved positions |
 | [AndroidManifest.xml](app/src/main/AndroidManifest.xml) | App entry point, video file handling, and picture-in-picture support |
 | [app/build.gradle](app/build.gradle) | SDK versions, application ID, and build configuration |
 
