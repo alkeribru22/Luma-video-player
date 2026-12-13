@@ -4,9 +4,20 @@ Luma is a lightweight Android app for watching local videos offline. Pick a few 
 
 **Android 8.0+ · Java · Version 1.0 · Early build**
 
+[![Download Luma APK](https://img.shields.io/badge/Download_APK-Android_8.0%2B-BAFA91?style=for-the-badge&logo=android)](https://raw.githubusercontent.com/alkeribru22/Luma-video-player/downloads/Luma-1.0-preview.apk)
+
+**[Download Luma 1.0 Preview (.apk)](https://raw.githubusercontent.com/alkeribru22/Luma-video-player/downloads/Luma-1.0-preview.apk)** · Debug-signed build · Untested on physical devices
+
+<details>
+<summary>Verify the APK with SHA-256</summary>
+
+`25ec46a93d0992db1889a6093fb02587bad4e0eeb6be77af7029153ed282b394`
+
+</details>
+
 ## Getting started
 
-1. Install a [debug build](#build-and-install) and open Luma.
+1. Download the APK above on your Android device, open it from Downloads, and tap **Install**. Then open Luma.
 2. Tap **Add videos** and select one or more files in the Android file picker.
 3. Tap a video to play it. On Android 8.1 and later, Luma shows a thumbnail when it can extract a frame.
 4. Tap **Library** to return. A partially watched video shows **Resume** and your saved position.
