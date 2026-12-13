@@ -177,11 +177,23 @@ public class Main extends Activity {
     }
     float zoom,offsetX,offsetY;
     int mode;
+    final String[] sizes={"Best fit","Crop","Stretch","100% original"};
+    String installed(){
+        try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}
+        catch(Exception ex){return "1.3";}
+    }
     Bounds bounds=new Bounds();
     FrameLayout viewport;
     void positionVideo(){
         int w=viewport.getWidth(),h=viewport.getHeight();
         int vw=video.getMeasuredWidth(),vh=video.getMeasuredHeight();
+        if(player!=null){
+            int a=player.getVideoWidth(),b=player.getVideoHeight();
+            if(a>0 && b>0){
+                boolean rotated=(vw>vh)!=(a>b);
+                vw=rotated?b:a;vh=rotated?a:b;
+            }
+        }
         if(w<=0 || h<=0 || vw<=0 || vh<=0)return;
         bounds.update(w,h,vw,vh,mode,zoom,offsetX,offsetY);
         offsetX=bounds.x;offsetY=bounds.y;
@@ -190,41 +202,137 @@ public class Main extends Activity {
     void transform(){
         if(video==null)return;
         positionVideo();
-        resize.setText(mode==2?"Stretch":mode==1?"Fill":zoom==1?"Fit":Math.round(zoom*100)+"%");
+        resize.setText(zoom==1?(mode==3?"1:1":sizes[mode]):Math.round(zoom*100)+"%");
     }
     void resetSize(int choice){
         mode=choice;zoom=1;offsetX=offsetY=0;transform();
     }
+    TextView feedback;
+    final Runnable clearHint=()->feedback.setVisibility(View.GONE);
+    void hint(String text){
+        feedback.setText(text);
+        feedback.setVisibility(View.VISIBLE);
+        handler.removeCallbacks(clearHint);
+        handler.postDelayed(clearHint,1100);
+    }
     void gestures(View layer,GestureDetector taps){
-        ScaleGestureDetector pinch=new ScaleGestureDetector(this,new ScaleGestureDetector.SimpleOnScaleGestureListener(){
-            public boolean onScale(ScaleGestureDetector d){
-                if(bounds.scale<=0)return false;
-                float before=bounds.scale;
-                mode=0;
-                zoom=Math.max(.5f,Math.min(5f,before*d.getScaleFactor()));
-                float x=d.getFocusX()-layer.getWidth()/2f,y=d.getFocusY()-layer.getHeight()/2f;
-                offsetX=x+(offsetX-x)*zoom/before;
-                offsetY=y+(offsetY-y)*zoom/before;
-                transform();
-                return true;
-            }
-        });
-        pinch.setQuickScaleEnabled(false);
+        AudioManager audio=(AudioManager)getSystemService(AUDIO_SERVICE);
         layer.setOnTouchListener(new View.OnTouchListener(){
-            float x,y;
+            float x,y,lastX,lastY,span,light;
+            int action,initial,target,volume;
             public boolean onTouch(View v,MotionEvent e){
-                pinch.onTouchEvent(e);
                 taps.onTouchEvent(e);
-                if(e.getActionMasked()==MotionEvent.ACTION_MOVE && e.getPointerCount()==1){
-                    offsetX+=e.getX()-x;offsetY+=e.getY()-y;transform();
+                if(player==null)return true;
+                int type=e.getActionMasked();
+                float w=Math.max(1,v.getWidth()),h=Math.max(1,v.getHeight());
+                if(type==MotionEvent.ACTION_DOWN){
+                    x=e.getX();y=e.getY();action=0;span=0;
+                    initial=target=video.getCurrentPosition();
+                    volume=audio.getStreamVolume(AudioManager.STREAM_MUSIC);
+                    light=getWindow().getAttributes().screenBrightness;
+                    if(light<0)light=android.provider.Settings.System.getInt(getContentResolver(),"screen_brightness",128)/255f;
+                }else if(type==MotionEvent.ACTION_UP || type==MotionEvent.ACTION_CANCEL){
+                    if(action==1 && type==MotionEvent.ACTION_UP)video.seekTo(target);
+                    action=0;
+                }else if(e.getPointerCount()==2){
+                    action=4;
+                    float cx=(e.getX(0)+e.getX(1)-w)/2,cy=(e.getY(0)+e.getY(1)-h)/2;
+                    float distance=(float)Math.hypot(e.getX(0)-e.getX(1),e.getY(0)-e.getY(1));
+                    if(type==MotionEvent.ACTION_MOVE && span>1){
+                        float before=zoom;
+                        zoom=Math.max(.25f,Math.min(4f,zoom*distance/span));
+                        offsetX=cx+(offsetX-lastX)*zoom/before;
+                        offsetY=cy+(offsetY-lastY)*zoom/before;
+                        transform();hint(Math.round(zoom*100)+"%");
+                    }
+                    lastX=cx;lastY=cy;span=distance;
+                }else if(type==MotionEvent.ACTION_MOVE && action!=4){
+                    float dx=e.getX()-x,dy=y-e.getY();
+                    if(action==0 && Math.hypot(dx,dy)>dp(12))
+                        action=Math.abs(dx)>Math.abs(dy)?1:x<w/2?2:3;
+                    if(action==1){
+                        int duration=video.getDuration();
+                        target=Math.max(0,Math.min(duration,initial+Math.round(dx/w*Math.min(duration,120000))));
+                        hint(time(target)+" / "+time(duration));
+                    }else if(action==2){
+                        WindowManager.LayoutParams attrs=getWindow().getAttributes();
+                        attrs.screenBrightness=Math.max(.02f,Math.min(1f,light+dy/h));
+                        getWindow().setAttributes(attrs);
+                        hint("Brightness  "+Math.round(attrs.screenBrightness*100)+"%");
+                    }else if(action==3){
+                        int max=audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+                        int value=Math.max(0,Math.min(max,volume+Math.round(max*dy/h)));
+                        try{audio.setStreamVolume(AudioManager.STREAM_MUSIC,value,0);}
+                        catch(SecurityException ignored){}
+                        hint("Volume  "+audio.getStreamVolume(AudioManager.STREAM_MUSIC)+" / "+max);
+                    }
                 }
-                int i=e.getActionMasked()==MotionEvent.ACTION_POINTER_UP && e.getActionIndex()==0?1:0;
-                x=e.getX(i);y=e.getY(i);
                 return true;
             }
         });
     }
+    void tracks(){
+        if(player==null)return;
+        MediaPlayer owner=player;
+        MediaPlayer.TrackInfo[] tracks=owner.getTrackInfo();
+        List<String> names=new ArrayList<>();
+        List<Integer> ids=new ArrayList<>();
+        for(int i=0;i<tracks.length;i++){
+            int type=tracks[i].getTrackType();
+            if(type!=2 && type!=3 && type!=4)continue;
+            names.add((type==2?"Audio":"Subtitle")+"  "+(i+1)+" · "+tracks[i].getLanguage());
+            ids.add(i);
+        }
+        names.add("Subtitles off");
+        new AlertDialog.Builder(this).setTitle("Audio & subtitles")
+            .setItems(names.toArray(new String[0]),(d,index)->{
+                if(player!=owner)return;
+                try{
+                    if(index<ids.size())owner.selectTrack(ids.get(index));
+                    else for(int type:new int[]{3,4}){
+                        int id=owner.getSelectedTrack(type);
+                        if(id>=0)owner.deselectTrack(id);
+                    }
+                }catch(RuntimeException ex){hint("Track unavailable");}
+            }).show();
+    }
+    static final String DOWNLOADS="https://raw.githubusercontent.com/alkeribru22/Luma-video-player/downloads/";
+    void checkUpdate(){
+        Toast.makeText(this,"Checking GitHub…",0).show();
+        scanner.execute(()->{
+            try{
+                java.net.URLConnection c=new java.net.URL(DOWNLOADS+"version.txt").openConnection();
+                c.setConnectTimeout(8000);c.setReadTimeout(8000);c.setUseCaches(false);
+                String version;
+                try(java.io.BufferedReader reader=new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream()))){
+                    version=reader.readLine();
+                }
+                String[] parts=version.split("[.]");
+                if(!version.matches("[0-9]{1,4}[.][0-9]{1,4}"))throw new java.io.IOException();
+                int major=Integer.parseInt(parts[0]),minor=Integer.parseInt(parts[1]);
+                runOnUiThread(()->{
+                    if(isFinishing() || isDestroyed())return;
+                    AlertDialog.Builder result=new AlertDialog.Builder(this).setNegativeButton("Close",null);
+                    String[] local=installed().split("[.]");
+                    int currentMajor=Integer.parseInt(local[0]);
+                    if(major>currentMajor || major==currentMajor && minor>Integer.parseInt(local[1])){
+                        result.setTitle("Luma "+version+" available").setMessage("Open the preview APK download in your browser?")
+                            .setPositiveButton("Download",(d,i)->{
+                                try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(DOWNLOADS+"Luma-"+version+"-preview.apk")));}
+                                catch(ActivityNotFoundException ex){Toast.makeText(this,"Browser unavailable",1).show();}
+                            });
+                    }else result.setTitle("You’re up to date").setMessage("Luma "+installed()+" Preview");
+                    result.show();
+                });
+            }catch(Exception ex){runOnUiThread(()->Toast.makeText(this,"Could not check GitHub. Try again later.",1).show());}
+        });
+    }
     void home(){
+        if(video!=null){
+            WindowManager.LayoutParams attrs=getWindow().getAttributes();
+            attrs.screenBrightness=-1;getWindow().setAttributes(attrs);
+            setRequestedOrientation(-1);
+        }
         generation++;
         GREEN=enabled("mint")?0xffbafa91:0xff93ceff;
         if(video!=null){save(); video.stopPlayback();}
@@ -286,7 +394,7 @@ public class Main extends Activity {
                 case 1:toggle(title,"ascending","Sort video titles A to Z (off for Z to A)");break;
                 case 2:
                     new AlertDialog.Builder(this).setTitle("Default video size")
-                        .setSingleChoiceItems(new String[]{"Fit","Fill","Stretch"},prefs.getInt("size",0),(d,index)->{
+                        .setSingleChoiceItems(sizes,prefs.getInt("size",0),(d,index)->{
                             prefs.edit().putInt("size",index).apply();d.dismiss();
                         }).show();break;
                 case 3:toggle(title,"double","Double-tap to skip 10 seconds");break;
@@ -300,7 +408,7 @@ public class Main extends Activity {
                         }).setNegativeButton("Cancel",null).show();break;
                 case 6:toggle(title,"resume","Remember playback positions");break;
                 case 7:new AlertDialog.Builder(this).setTitle("About Luma")
-                    .setMessage("Luma Video Player 1.2 Preview\n\nOffline video playback for Android 8 and later. No ads or internet permission.")
+                    .setMessage("Luma Video Player "+installed()+" Preview\n\nOffline video playback for Android 8 and later. Only manual update checks contact GitHub.").setNeutralButton("Check for updates",(dialog2,num)->checkUpdate())
                     .setPositiveButton("Done",null).show();break;
             }
         }).show();
@@ -345,11 +453,13 @@ public class Main extends Activity {
         viewport.addView(video,new FrameLayout.LayoutParams(-1,-1));
         View surface=new View(this);
         root.addView(surface,new FrameLayout.LayoutParams(-1,-1));
-        controls=box(true);controls.setBackgroundColor(0x57000000);
+        controls=box(true);controls.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{0xb0000000,0x12000000,0xc0000000}));
         controls.setPadding(dp(12),dp(8),dp(12),dp(10));root.addView(controls);
         LinearLayout top=box(false);controls.addView(top);
         top.addView(button("‹  Library",false,v->home()));
         TextView title=label("   "+name(uri),16,Color.WHITE);title.setSingleLine();flex(top,title);
+        top.addView(button("Tracks",false,v->tracks()));
         if(getPackageManager().hasSystemFeature("android.software.picture_in_picture"))
             top.addView(button("PiP",false,v->{
                 try{if(player!=null)enterPictureInPictureMode(new PictureInPictureParams.Builder().build());}
@@ -368,10 +478,12 @@ public class Main extends Activity {
         controls.addView(new Space(this),new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout bottom=box(false); controls.addView(bottom);
         resize=button("Fit",false,v->new AlertDialog.Builder(this).setTitle("Video size")
-            .setItems(new String[]{"Fit · reset zoom","Fill · crop edges","Stretch to screen"},(d,i)->resetSize(i)).show());
+            .setItems(sizes,(d,i)->resetSize(i)).show());
         bottom.addView(resize);
         resetSize(prefs.getInt("size",0));
-        TextView tip=label("Pinch to zoom",13,GREY);tip.setGravity(17);flex(bottom,tip);
+        flex(bottom,new Space(this));
+        bottom.addView(button("Rotate",false,v->setRequestedOrientation(viewport.getWidth()>viewport.getHeight()?7:6)));
+        flex(bottom,new Space(this));
         bottom.addView(button("1×",false,v->{
             if(player==null)return;
             String[] speeds={"0.5","0.75","1","1.25","1.5","2"};
@@ -411,6 +523,10 @@ public class Main extends Activity {
                 if(current==uri && enabled("double"))jump(e.getX()<root.getWidth()/2?-10000:10000);return true;
             }
         });
+        feedback=label("",16,Color.WHITE);
+        feedback.setPadding(dp(16),dp(10),dp(16),dp(10));
+        feedback.setBackground(shape(0xdb18241f,24));feedback.setVisibility(View.GONE);
+        root.addView(feedback,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));
         gestures(surface,taps);
         video.setOnErrorListener((m,a,b)->{
             player=null;home();Toast.makeText(this,"Cannot open video. Check file access or codec support.",1).show();return true;
@@ -418,7 +534,7 @@ public class Main extends Activity {
         video.setOnPreparedListener(m->{
             float volume=enabled("sound")?1f:0f;
             m.setVolume(volume,volume);
-            player=m;seek.setMax(video.getDuration());
+            player=m;viewport.requestLayout();seek.setMax(video.getDuration());
             if(resume>0 && resume<video.getDuration()-1000)video.seekTo(resume);
             if(start)video.start(); refresh();
         });

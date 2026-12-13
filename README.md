@@ -2,16 +2,16 @@
 
 Luma is a lightweight Android app for watching local videos offline. Pick a few files, play one, and return later to continue where you left off. Luma works without an account and has no ads or analytics.
 
-**Android 8.0+ · Java · Version 1.2 · Early build**
+**Android 8.0+ · Java · Version 1.3 · Early build**
 
-[![Download Luma APK](https://img.shields.io/badge/Download_APK-Android_8.0%2B-BAFA91?style=for-the-badge&logo=android)](https://raw.githubusercontent.com/alkeribru22/Luma-video-player/downloads/Luma-1.2-preview.apk)
+[![Download Luma APK](https://img.shields.io/badge/Download_APK-Android_8.0%2B-BAFA91?style=for-the-badge&logo=android)](https://raw.githubusercontent.com/alkeribru22/Luma-video-player/downloads/Luma-1.3-preview.apk)
 
-**[Download Luma 1.2 Preview (.apk)](https://raw.githubusercontent.com/alkeribru22/Luma-video-player/downloads/Luma-1.2-preview.apk)** · Debug-signed build · Untested on physical devices
+**[Download Luma 1.3 Preview (.apk)](https://raw.githubusercontent.com/alkeribru22/Luma-video-player/downloads/Luma-1.3-preview.apk)** · Debug-signed build · Untested on physical devices
 
 <details>
 <summary>Verify the APK with SHA-256</summary>
 
-`9312a879b6872040bf5e815c751c60eded93d16381e4d2d750160323439219fc`
+`9c29aa4177c8a5e2918697c35540c122e4fd0f513b46605c6315dd3e05651e1d`
 
 </details>
 
@@ -30,12 +30,12 @@ Use the floating bottom bar to switch between **Folders** and **More**. Tap **Se
 | --- | --- |
 | Appearance | Green or blue accent |
 | Media library | Sort video titles A–Z or Z–A |
-| Player | Default to Fit, Fill or Stretch |
+| Player | Default to Best fit, Crop, Stretch or 100% original |
 | Gestures | Enable or disable double-tap seeking |
 | Audio | Enable or mute video sound |
 | Subtitle | Open Android caption preferences for compatible embedded tracks |
 | General | Remember playback positions |
-| About | App version and privacy summary |
+| About | Installed version and **Check for updates** |
 
 You can also choose Luma from **Open with** in a file manager that shares video content with other apps.
 
@@ -48,9 +48,13 @@ You can also choose Luma from **Open with** in a file manager that shares video 
 | Skip back or ahead 10 seconds | Double-tap the left or right half, or use the skip buttons |
 | Jump to a specific moment | Drag the timeline |
 | Check playback time | Elapsed time is on the left. Tap the right timestamp to switch between total and remaining time |
-| Resize the picture | Tap **Fit** for Fit, Fill (crop), or Stretch |
-| Zoom freely | Pinch from 50% to 500%. Drag to pan and choose Fit to reset |
-| Adjust speed | Tap **1×** and select 0.5×, 0.75×, 1×, 1.25×, 1.5×, or 2× |
+| Resize the picture | Choose Best fit, Crop, Stretch or 100% original (1:1 pixels) |
+| Zoom freely | Pinch from 25% to 400% of the selected mode. Pan with two fingers. Choose Best fit to reset |
+| Seek | Swipe horizontally and release to jump |
+| Brightness and volume | Swipe vertically on the left for window brightness or on the right for system media volume |
+| Audio and captions | Tap Tracks to choose supported embedded tracks |
+| Orientation | Tap Rotate to switch portrait and landscape |
+| Adjust speed | Tap **1×** and select 0.5×, 0.75×, 1×, 1.35×, 1.5×, or 2× |
 | Watch while using another app | Tap **PiP** on devices with picture-in-picture support |
 
 The player uses a dark interface and hides controls automatically during playback.
@@ -59,7 +63,7 @@ The player uses a dark interface and hides controls automatically during playbac
 
 Folder browsing reads Android’s video index. Android 13 and newer use video permission. On Android 14 and newer, you can limit access to selected videos. Android 8–12 require the older shared storage read permission to browse folders. You can decline and use the system file picker instead. Change access in Android settings under Apps → Luma → Permissions.
 
-Luma requests no internet or write permission. It stores preferences and optional resume positions locally. Older versions may have saved file references and names. For offline playback, choose files already stored on your device.
+Luma uses internet permission for **More → Settings → About → Check for updates**. This manual check reads version.txt from the GitHub downloads branch. If a newer preview exists you can open the APK download in a browser. Installation requires your approval. Local playback works offline. It stores preferences and optional resume positions locally. Older versions may have saved file references and names. For offline playback, choose files already stored on your device.
 
 ## Compatibility and troubleshooting
 

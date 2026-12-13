@@ -8,15 +8,16 @@ public class BoundsTest {
         for(int h:new int[]{320,721,1080})
         for(int vw:new int[]{720,1920})
         for(int vh:new int[]{1080,1280})
-        for(int mode=0;mode<3;mode++)
-        for(float zoom:new float[]{.5f,1,1.25f,3,5})
+        for(int mode=0;mode<4;mode++)
+        for(float zoom:new float[]{.25f,.5f,1,1.25f,3,4})
         for(int x:new int[]{-50000,0,50000})
         for(int y:new int[]{-50000,0,50000}){
             b.update(w,h,vw,vh,mode,zoom,x,y);
             check(w,b.width,b.left,x);
             check(h,b.height,b.top,y);
-            if(mode==1 && (b.width<w || b.height<h))throw new AssertionError("Fill");
-            if(mode==2 && (b.width!=w || b.height!=h))throw new AssertionError("Stretch");
+            if(mode==3 && zoom==1 && (b.width!=vw || b.height!=vh))throw new AssertionError("Original");
+            if(mode==1 && zoom==1 && (b.width<w || b.height<h))throw new AssertionError("Fill");
+            if(mode==2 && zoom==1 && (b.width!=w || b.height!=h))throw new AssertionError("Stretch");
             if(mode==0 && zoom==1 && (b.width>w || b.height>h))throw new AssertionError("Fit");
             count++;
         }
